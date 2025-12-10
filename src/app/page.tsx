@@ -12,11 +12,17 @@ import { SectionCard } from '@/components/SectionCard';
 import { Form } from '@/components/ui/form';
 import { useToast } from '@/hooks/use-toast';
 
-const sectionSchema = z.object({
+const sheetSchema = z.object({
   id: z.string(),
   sheetName: z.string().min(1, 'Sheet Name is required.'),
   rows: z.coerce.number().int().min(1, 'Min 1').max(500, 'Max 500'),
   cols: z.coerce.number().int().min(1, 'Min 1').max(50, 'Max 50'),
+});
+
+const sectionSchema = z.object({
+  id: z.string(),
+  sectionName: z.string().min(1, 'Section Name is required.'),
+  sheets: z.array(sheetSchema).min(1, 'At least one sheet is required per section.'),
 });
 
 const formSchema = z.object({
@@ -52,7 +58,30 @@ export default function ConfigurationWizard() {
   };
 
   const handleFormError = () => {
-    const error = form.formState.errors.sections?.root?.message || form.formState.errors.sections?.message;
+    // Check for root errors on sections array
+    let error = form.formState.errors.sections?.root?.message || form.formState.errors.sections?.message;
+    
+    // If no root error, check for errors within sections or sheets
+    if (!error) {
+        form.formState.errors.sections?.forEach((sectionError, sectionIndex) => {
+            if (sectionError?.sectionName) {
+                error = `Section ${sectionIndex + 1}: ${sectionError.sectionName.message}`;
+            } else if (sectionError?.sheets?.root) {
+                error = `Section ${sectionIndex + 1}: ${sectionError.sheets.root.message}`;
+            } else if (Array.isArray(sectionError?.sheets)) {
+                sectionError.sheets.forEach((sheetError, sheetIndex) => {
+                    if (sheetError?.sheetName) {
+                        error = `Section ${sectionIndex + 1}, Sheet ${sheetIndex + 1}: ${sheetError.sheetName.message}`;
+                    } else if (sheetError?.rows) {
+                         error = `Section ${sectionIndex + 1}, Sheet ${sheetIndex + 1}: ${sheetError.rows.message}`;
+                    } else if (sheetError?.cols) {
+                         error = `Section ${sectionIndex + 1}, Sheet ${sheetIndex + 1}: ${sheetError.cols.message}`;
+                    }
+                });
+            }
+        });
+    }
+
      if (error) {
        toast({
          variant: 'destructive',
@@ -64,18 +93,17 @@ export default function ConfigurationWizard() {
 
   const addNewSection = () => {
     const newSectionNumber = fields.length + 1;
-    let defaultSheetName = `Sheet_${newSectionNumber}`;
-    if (newSectionNumber === 1) {
-      defaultSheetName = 'DataSheet_A';
-    } else if (newSectionNumber === 2) {
-      defaultSheetName = 'Summary_B';
-    }
-
     append({
-      id: `${Date.now()}-${Math.random()}`,
-      sheetName: defaultSheetName,
-      rows: 10,
-      cols: 5,
+      id: `${Date.now()}`,
+      sectionName: `Section ${newSectionNumber}`,
+      sheets: [
+        {
+          id: `${Date.now()}-1`,
+          sheetName: `Sheet_1`,
+          rows: 10,
+          cols: 5,
+        },
+      ],
     });
   };
 
@@ -94,27 +122,23 @@ export default function ConfigurationWizard() {
               </Button>
             </div>
 
-            {fields.length > 0 && (
-                <Card className="shadow-lg">
-                    <CardContent className="p-0">
-                         {fields.map((field, index) => (
-                            <SectionCard
-                                key={field.formId}
-                                form={form}
-                                index={index}
-                                onRemove={() => remove(index)}
-                                isLast={index === fields.length - 1}
-                            />
-                        ))}
-                    </CardContent>
-                </Card>
-            )}
+            {fields.map((field, index) => (
+                <SectionCard
+                    key={field.formId}
+                    form={form}
+                    sectionIndex={index}
+                    onRemoveSection={() => remove(index)}
+                    isLastSection={index === fields.length - 1}
+                />
+            ))}
 
-            <div className="flex justify-center pt-4">
-              <Button type="submit" size="lg" className="w-full max-w-sm" onClick={handleFormError}>
-                Save Configuration
-              </Button>
-            </div>
+            {fields.length > 0 && (
+              <div className="flex justify-center pt-4">
+                <Button type="submit" size="lg" className="w-full max-w-sm" onClick={handleFormError}>
+                  Save Configuration & Preview
+                </Button>
+              </div>
+            )}
           </form>
         </Form>
       </div>

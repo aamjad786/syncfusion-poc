@@ -9,12 +9,13 @@ import { Button } from '@/components/ui/button';
 import { ArrowLeft, Loader2 } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import type { Sheet } from '@/context/ConfigurationContext';
+
 
 export default function PreviewPage() {
   const { sections } = useConfiguration();
   const router = useRouter();
   const [activeTab, setActiveTab] = useState(sections.length > 0 ? sections[0].id : '');
-
 
   useEffect(() => {
     if (sections.length === 0) {
@@ -56,13 +57,13 @@ export default function PreviewPage() {
             <TabsList className="m-2">
               {sections.map(section => (
                 <TabsTrigger key={section.id} value={section.id}>
-                  {section.sheetName}
+                  {section.sectionName}
                 </TabsTrigger>
               ))}
             </TabsList>
             {sections.map(section => (
               <TabsContent key={section.id} value={section.id} className="flex-grow h-full m-0 mt-0 data-[state=inactive]:hidden">
-                 <Spreadsheet sections={[section]} />
+                 <Spreadsheet sectionId={section.id} sheets={section.sheets} />
               </TabsContent>
             ))}
           </Tabs>

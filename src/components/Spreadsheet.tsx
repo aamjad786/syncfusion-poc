@@ -12,18 +12,19 @@ import {
 } from '@syncfusion/ej2-react-spreadsheet';
 import { registerLicense } from '@syncfusion/ej2-base';
 import { useConfiguration } from '@/context/ConfigurationContext';
-import type { Section } from '@/context/ConfigurationContext';
+import type { Sheet } from '@/context/ConfigurationContext';
 
 
 // Register your Syncfusion license key
 registerLicense('Ngo9BigBOggjHTQxAR8/V1NBaF5cWWJCe0x3Q3xbf1x0ZFNMyV5bQXVPMyBoS35RdURhW35ednBRR2BeWUJ1');
 
 interface SpreadsheetProps {
-    sections: Section[];
+    sectionId: string;
+    sheets: Sheet[];
 }
 
-export default function Spreadsheet({ sections: sectionsProp }: SpreadsheetProps) {
-  const { cellData, setCellData, sections: allSections } = useConfiguration();
+export default function Spreadsheet({ sectionId, sheets }: SpreadsheetProps) {
+  const { cellData, setCellData } = useConfiguration();
   let spreadsheetRef = React.useRef<SpreadsheetComponent | null>(null);
 
   React.useEffect(() => {
@@ -31,15 +32,15 @@ export default function Spreadsheet({ sections: sectionsProp }: SpreadsheetProps
         spreadsheetRef.current.cellFormat({ fontWeight: 'bold' }, 'A1:Z1');
         spreadsheetRef.current.cellFormat({ textAlign: 'center' }, 'A1:Z1');
     }
-  }, [sectionsProp]);
+  }, [sheets]);
 
   const onDataBound = (): void => {
-    if (spreadsheetRef.current) {
-      sectionsProp.forEach((section, index) => {
-        const sheet = spreadsheetRef.current!.sheets[index];
-        if (sheet && cellData[section.id]) {
-          Object.entries(cellData[section.id]).forEach(([cell, value]) => {
-            spreadsheetRef.current!.updateCell({ value }, `${sheet.name}!${cell}`);
+    if (spreadsheetRef.current && cellData[sectionId]) {
+      sheets.forEach((sheet, index) => {
+        const sheetData = cellData[sectionId][sheet.id];
+        if (sheetData) {
+          Object.entries(sheetData).forEach(([cell, value]) => {
+            spreadsheetRef.current!.updateCell({ value }, `${sheet.sheetName}!${cell}`);
           });
         }
       });
@@ -50,23 +51,27 @@ export default function Spreadsheet({ sections: sectionsProp }: SpreadsheetProps
       const activeSheetIndex = spreadsheetRef.current?.activeSheetIndex;
       if (activeSheetIndex === undefined || activeSheetIndex === null) return;
       
-      const activeSection = sectionsProp[activeSheetIndex];
-      if (!activeSection) return;
+      const activeSheet = sheets[activeSheetIndex];
+      if (!activeSheet) return;
 
       const cellAddress = args.address;
       const cellValue = args.value;
+      const currentSheetName = spreadsheetRef.current?.sheets[activeSheetIndex].name;
 
       setCellData(prev => {
         const newCellData = { ...prev };
-        if (!newCellData[activeSection.id]) {
-          newCellData[activeSection.id] = {};
+        if (!newCellData[sectionId]) {
+          newCellData[sectionId] = {};
         }
-        newCellData[activeSection.id][cellAddress.replace(new RegExp(`^${sectionsProp[activeSheetIndex].sheetName}!`), '')] = cellValue;
+        if (!newCellData[sectionId][activeSheet.id]) {
+          newCellData[sectionId][activeSheet.id] = {};
+        }
+        newCellData[sectionId][activeSheet.id][cellAddress.replace(`${currentSheetName}!`, '')] = cellValue;
         return newCellData;
       });
   };
 
-  const showSheetTabs = sectionsProp.length > 1;
+  const showSheetTabs = sheets.length > 1;
 
   return (
     <div className="h-full w-full">
@@ -90,13 +95,15 @@ export default function Spreadsheet({ sections: sectionsProp }: SpreadsheetProps
         allowEditing={true}
       >
         <SheetsDirective>
-          {sectionsProp.map((section) => (
-            <SheetDirective key={section.id} name={section.sheetName} rowCount={section.rows} colCount={section.cols} isProtected={false}>
+          {sheets.map((sheet) => (
+            <SheetDirective key={sheet.id} name={sheet.sheetName} rowCount={sheet.rows} colCount={sheet.cols} isProtected={false}>
               <RangesDirective>
-                <RangeDirective dataSource={(cellData[section.id] && Object.entries(cellData[section.id]).map(([key, value])=> ({cell: key, value}))) || []}></RangeDirective>
+                <RangeDirective dataSource={
+                  (cellData[sectionId] && cellData[sectionId][sheet.id] && Object.entries(cellData[sectionId][sheet.id]).map(([key, value])=> ({cell: key, value}))) || []
+                }></RangeDirective>
               </RangesDirective>
               <ColumnsDirective>
-                  {Array.from({ length: section.cols }).map((_, index) => (
+                  {Array.from({ length: sheet.cols }).map((_, index) => (
                       <ColumnDirective key={index} width={100} />
                   ))}
               </ColumnsDirective>

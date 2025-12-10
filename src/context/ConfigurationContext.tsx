@@ -2,14 +2,20 @@
 
 import React, { createContext, useContext, useState, ReactNode } from 'react';
 
-export type Section = {
+export type Sheet = {
   id: string;
   sheetName: string;
   rows: number;
   cols: number;
 };
 
-export type CellData = Record<string, Record<string, string>>;
+export type Section = {
+  id: string;
+  sectionName: string;
+  sheets: Sheet[];
+};
+
+export type CellData = Record<string, Record<string, Record<string, string>>>;
 
 interface ConfigurationContextType {
   sections: Section[];
@@ -22,7 +28,11 @@ const ConfigurationContext = createContext<ConfigurationContextType | undefined>
 
 export const ConfigurationProvider = ({ children }: { children: ReactNode }) => {
   const [sections, setSections] = useState<Section[]>([
-    { id: '1', sheetName: 'DataSheet_A', rows: 10, cols: 5 },
+    {
+      id: '1',
+      sectionName: 'Section 1',
+      sheets: [{ id: '1-1', sheetName: 'DataSheet_A', rows: 10, cols: 5 }],
+    },
   ]);
   const [cellData, setCellData] = useState<CellData>({});
 
