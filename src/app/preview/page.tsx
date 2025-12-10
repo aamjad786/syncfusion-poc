@@ -3,15 +3,18 @@
 import { useConfiguration } from '@/context/ConfigurationContext';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import Spreadsheet from '@/components/Spreadsheet';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, Loader2 } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 export default function PreviewPage() {
   const { sections } = useConfiguration();
   const router = useRouter();
+  const [activeTab, setActiveTab] = useState(sections.length > 0 ? sections[0].id : '');
+
 
   useEffect(() => {
     if (sections.length === 0) {
@@ -19,8 +22,10 @@ export default function PreviewPage() {
         router.push('/');
       }, 2000);
       return () => clearTimeout(timer);
+    } else if (sections.length > 0 && !sections.find(s => s.id === activeTab)) {
+      setActiveTab(sections[0].id);
     }
-  }, [sections, router]);
+  }, [sections, router, activeTab]);
 
   if (sections.length === 0) {
     return (
@@ -47,7 +52,20 @@ export default function PreviewPage() {
       </div>
       <Card className="flex-grow shadow-lg overflow-hidden">
         <CardContent className="h-full p-0">
-          <Spreadsheet />
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="h-full flex flex-col">
+            <TabsList className="m-2">
+              {sections.map(section => (
+                <TabsTrigger key={section.id} value={section.id}>
+                  {section.sheetName}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+            {sections.map(section => (
+              <TabsContent key={section.id} value={section.id} className="flex-grow h-full m-0 mt-0 data-[state=inactive]:hidden">
+                 <Spreadsheet sections={[section]} />
+              </TabsContent>
+            ))}
+          </Tabs>
         </CardContent>
       </Card>
     </div>
