@@ -46,7 +46,7 @@ export default function PreviewPage() {
         <div className="hidden sm:block sm:w-[210px]"></div>
       </div>
       <Card className="flex-grow shadow-lg overflow-hidden">
-        <CardContent className="h-full p-2 sm:p-4">
+        <CardContent className="h-full p-0">
           <Spreadsheet />
         </CardContent>
       </Card>

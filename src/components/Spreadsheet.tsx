@@ -1,93 +1,99 @@
 'use client';
 
+import * as React from 'react';
+import {
+  SpreadsheetComponent,
+  SheetsDirective,
+  SheetDirective,
+  RangesDirective,
+  RangeDirective,
+  ColumnsDirective,
+  ColumnDirective,
+} from '@syncfusion/ej2-react-spreadsheet';
+import { registerLicense } from '@syncfusion/ej2-base';
 import { useConfiguration } from '@/context/ConfigurationContext';
-import { useState, useMemo } from 'react';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { cn } from '@/lib/utils';
 
-const colToHeader = (index: number): string => {
-  let header = '';
-  let temp = index;
-  while (temp >= 0) {
-    header = String.fromCharCode((temp % 26) + 65) + header;
-    temp = Math.floor(temp / 26) - 1;
-  }
-  return header;
-};
+// Register your Syncfusion license key
+registerLicense('Ngo9BigBOggjHTQxAR8/V1NBaF5cWWJCe0x3Q3xbf1x0ZFNMyV5bQXVPMyBoS35RdURhW35ednBRR2BeWUJ1');
 
 export default function Spreadsheet() {
   const { sections, cellData, setCellData } = useConfiguration();
-  const [activeSectionId, setActiveSectionId] = useState(sections[0]?.id);
+  let spreadsheetRef = React.useRef<SpreadsheetComponent | null>(null);
 
-  const activeSection = useMemo(() => sections.find(s => s.id === activeSectionId), [sections, activeSectionId]);
+  React.useEffect(() => {
+    if (spreadsheetRef.current) {
+        spreadsheetRef.current.cellFormat({ fontWeight: 'bold' }, 'A1:Z1');
+        spreadsheetRef.current.cellFormat({ textAlign: 'center' }, 'A1:Z1');
+    }
+  }, [sections]);
 
-  const maxRows = useMemo(() => Math.max(1, ...sections.map(s => s.rows)), [sections]);
-  const maxCols = useMemo(() => Math.max(1, ...sections.map(s => s.cols)), [sections]);
+  const onDataBound = (): void => {
+    if (spreadsheetRef.current) {
+      sections.forEach((section, index) => {
+        const sheet = spreadsheetRef.current!.sheets[index];
+        if (sheet && cellData[section.id]) {
+          Object.entries(cellData[section.id]).forEach(([cell, value]) => {
+            spreadsheetRef.current!.updateCell({ value }, `${sheet.name}!${cell}`);
+          });
+        }
+      });
+    }
+  };
+  
+  const onCellSave = (args: any): void => {
+      const activeSheetIndex = spreadsheetRef.current?.activeSheetIndex;
+      if (activeSheetIndex === undefined || activeSheetIndex === null) return;
+      
+      const activeSection = sections[activeSheetIndex];
+      if (!activeSection) return;
 
-  const handleCellChange = (cellKey: string, value: string) => {
-    if (!activeSectionId) return;
+      const cellAddress = args.address;
+      const cellValue = args.value;
 
-    setCellData(prev => ({
-      ...prev,
-      [activeSectionId]: {
-        ...prev[activeSectionId],
-        [cellKey]: value,
-      },
-    }));
+      setCellData(prev => {
+        const newCellData = { ...prev };
+        if (!newCellData[activeSection.id]) {
+          newCellData[activeSection.id] = {};
+        }
+        newCellData[activeSection.id][cellAddress.replace(new RegExp(`^${sections[activeSheetIndex].sheetName}!`), '')] = cellValue;
+        return newCellData;
+      });
   };
 
-  if (!activeSection) return null;
-
   return (
-    <Tabs value={activeSectionId} onValueChange={setActiveSectionId} className="h-full flex flex-col">
-      <TabsList className="flex-shrink-0 self-start">
-        {sections.map(section => (
-          <TabsTrigger key={section.id} value={section.id}>{section.sheetName}</TabsTrigger>
-        ))}
-      </TabsList>
-      
-      <div className="relative flex-grow overflow-auto border rounded-md mt-4 bg-card">
-        <table className="min-w-full h-full border-collapse table-fixed">
-          <thead className="bg-muted/80 backdrop-blur-sm">
-            <tr>
-              <th className="sticky top-0 left-0 z-20 bg-muted border w-16 min-w-[4rem] text-sm font-semibold"></th>
-              {Array.from({ length: maxCols }).map((_, colIndex) => (
-                <th key={colIndex} className="sticky top-0 z-10 bg-muted border p-2 text-sm font-semibold min-w-[8rem] w-32">
-                  {colToHeader(colIndex)}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {Array.from({ length: maxRows }).map((_, rowIndex) => (
-              <tr key={rowIndex}>
-                <th className="sticky left-0 z-10 bg-muted border p-2 w-16 min-w-[4rem] text-sm font-semibold">{rowIndex + 1}</th>
-                {Array.from({ length: maxCols }).map((_, colIndex) => {
-                  const isEditable = activeSection && (rowIndex < activeSection.rows) && (colIndex < activeSection.cols);
-                  const cellKey = `${colToHeader(colIndex)}${rowIndex + 1}`;
-                  const value = cellData[activeSectionId]?.[cellKey] ?? '';
-
-                  return (
-                    <td key={colIndex} className={cn("border p-0 group", !isEditable && "bg-muted/50")}>
-                      {isEditable ? (
-                        <input
-                          type="text"
-                          value={value}
-                          onChange={(e) => handleCellChange(cellKey, e.target.value)}
-                          className="w-full h-full p-2 bg-transparent outline-none focus:ring-2 focus:ring-inset focus:ring-primary text-sm"
-                          aria-label={`Cell ${cellKey}`}
-                        />
-                      ) : (
-                        <div className="w-full h-[37px] p-2 cursor-not-allowed text-muted-foreground truncate text-sm">{value}</div>
-                      )}
-                    </td>
-                  );
-                })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </Tabs>
+    <div className="h-full w-full">
+      <style>
+        {`
+          @import url('https://cdn.syncfusion.com/ej2/material.css');
+        `}
+      </style>
+      <SpreadsheetComponent
+        ref={spreadsheetRef}
+        height="100%"
+        width="100%"
+        dataBound={onDataBound}
+        cellSave={onCellSave}
+        saveUrl="https://ej2services.syncfusion.com/production/web-services/api/spreadsheet/save"
+        openUrl="https://ej2services.syncfusion.com/production/web-services/api/spreadsheet/open"
+        showFormulaBar={true}
+        showSheetTabs={true}
+        allowEditing={true}
+      >
+        <SheetsDirective>
+          {sections.map((section) => (
+            <SheetDirective key={section.id} name={section.sheetName} rowCount={section.rows} colCount={section.cols}>
+              <RangesDirective>
+                <RangeDirective dataSource={(cellData[section.id] && Object.entries(cellData[section.id]).map(([key, value])=> ({cell: key, value}))) || []}></RangeDirective>
+              </RangesDirective>
+              <ColumnsDirective>
+                  {Array.from({ length: section.cols }).map((_, index) => (
+                      <ColumnDirective key={index} width={100} />
+                  ))}
+              </ColumnsDirective>
+            </SheetDirective>
+          ))}
+        </SheetsDirective>
+      </SpreadsheetComponent>
+    </div>
   );
 }
